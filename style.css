@@ -1,0 +1,40 @@
+:root {
+  --transition: 1s; /* length of the slide animation */
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  cursor: none;
+}
+
+.slide {
+  position: fixed;
+  inset: 0;
+  transform: translateX(100%); /* waiting off-screen on the right */
+  transition: transform var(--transition) ease-in-out;
+}
+.slide.active { transform: none; }
+.slide.done { transform: translateX(-100%); }
+
+.slide img, .slide iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.slide img { object-fit: contain; } /* "cover" fills the screen but crops */
+.slide iframe {
+  background: #fff;
+  pointer-events: none; /* keep clicks and keys with the slideshow */
+}
+
+.message {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: #fff;
+  font: 4vmin sans-serif;
+}
