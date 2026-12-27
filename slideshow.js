@@ -44,7 +44,22 @@ async function loadSlides() {
   }
 }
 
-function createElement(slide) {
+// Pages that forbid being embedded are loaded through the proxy of server.py.
+async function getSource(slide) {
+  if (slide.type === "image" || new URL(slide.url).origin === location.origin) return slide.url;
+  try {
+    const response = await fetch(`frame.json?url=${encodeURIComponent(slide.url)}`, {
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return (await response.json()).url;
+  } catch (error) {
+    console.warn(`Could not check ${slide.url}, embedding it directly:`, error);
+    return slide.url;
+  }
+}
+
+function createElement(slide, source) {
   const element = document.createElement("section");
   element.className = "slide";
   const content = document.createElement(slide.type === "image" ? "img" : "iframe");
@@ -54,11 +69,61 @@ function createElement(slide) {
     content.title = slide.title;
     content.allow = "autoplay";
   }
-  content.src = slide.url;
+  content.src = source;
   element.append(content);
   stage.append(element);
   return element;
 }
+
+// Proxied pages are kept running in the background between their turns, as they
+// can take long to load. An iframe reloads when it is moved or removed from the
+// document, so their elements stay in the stage for as long as the slide exists.
+const background = new Map(); // slide key -> element
+const preloaded = new Set(); // keys of the page slides already looked at
+const keyOf = (slide) => `${slide.name} ${slide.url}`;
+
+function keepRunning(slide, source) {
+  const key = keyOf(slide);
+  if (!background.has(key)) {
+    const element = createElement(slide, source);
+    element.classList.add("background");
+    background.set(key, element);
+  }
+  return background.get(key);
+}
+
+async function preload(slide) {
+  const source = await getSource(slide);
+  if (source !== slide.url) keepRunning(slide, source);
+}
+
+// Start new proxied pages right away and stop those whose slide is gone.
+function updateBackground(shown) {
+  const pages = new Map(slides.filter((s) => s.type === "page").map((s) => [keyOf(s), s]));
+  for (const [key, slide] of pages) {
+    if (preloaded.has(key)) continue;
+    preloaded.add(key);
+    preload(slide);
+  }
+  for (const key of preloaded) {
+    if (!pages.has(key)) preloaded.delete(key);
+  }
+  for (const [key, element] of background) {
+    if (pages.has(key) || element === shown) continue;
+    element.remove();
+    background.delete(key);
+  }
+}
+
+async function getElement(slide) {
+  const running = background.get(keyOf(slide));
+  if (running) return running;
+  const source = await getSource(slide);
+  const proxied = slide.type === "page" && source !== slide.url;
+  return proxied ? keepRunning(slide, source) : createElement(slide, source);
+}
+
+const isKept = (element) => [...background.values()].includes(element);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -69,6 +134,7 @@ async function run() {
   while (true) {
     const shownAt = performance.now();
     await loadSlides();
+    updateBackground(element);
     const next = slides.find((s) => current && order(s.name, current.name) > 0) ?? slides[0];
 
     if (!next) {
@@ -83,16 +149,24 @@ async function run() {
       continue;
     }
 
-    if (!element) stage.replaceChildren();
-    const nextElement = createElement(next); // loads off-screen while the current slide shows
+    const nextElement = await getElement(next); // loads while the current slide shows
+    stage.querySelector(".message")?.remove();
     if (element) await sleep(SLIDE_DURATION - (performance.now() - shownAt));
 
+    nextElement.classList.remove("background", "done");
     nextElement.getBoundingClientRect(); // apply the start position before animating
+    if (!element) nextElement.style.transition = "none"; // cover background pages at once
     nextElement.classList.add("active");
+    nextElement.getBoundingClientRect();
+    nextElement.style.transition = "";
     if (element) {
       const old = element;
       old.classList.replace("active", "done");
-      setTimeout(() => old.remove(), 2000);
+      setTimeout(() => {
+        if (old === element) return; // already shown again
+        if (isKept(old)) old.classList.replace("done", "background");
+        else old.remove();
+      }, 2000);
     }
     current = next;
     element = nextElement;

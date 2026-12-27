@@ -13,11 +13,16 @@ html, body {
 .slide {
   position: fixed;
   inset: 0;
+  z-index: 1;
+  background: #000; /* hides the pages running behind it */
   transform: translateX(100%); /* waiting off-screen on the right */
-  transition: transform var(--transition) ease-in-out;
 }
+.slide.active, .slide.done { transition: transform var(--transition) ease-in-out; }
 .slide.active { transform: none; }
 .slide.done { transform: translateX(-100%); }
+/* Running hidden behind the shown slide. Not moved off-screen or made transparent,
+   as Grafana then only loads its data once it is shown. */
+.slide.background { transform: none; z-index: 0; }
 
 .slide img, .slide iframe {
   display: block;

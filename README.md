@@ -25,8 +25,20 @@ A slide contains exactly one line, either
 Relative paths start from the `slides/` folder. Files containing anything else
 are skipped, with a warning in the browser console.
 
+### Pages that forbid embedding
+
 Some websites forbid being embedded in an iframe (`X-Frame-Options` or
-`frame-ancestors`); those show an error or blank page instead.
+`frame-ancestors`). `server.py` detects this and loads them through a built-in
+proxy, e.g. `http://example.com.https.localhost:8000/`. Nothing to configure.
+
+Proxied pages are loaded when the show starts and keep running invisibly between
+their turns, so slow pages are ready when shown. They are stopped when their
+slide file is removed. Reload the slideshow to load them afresh.
+
+The proxy is only accessible from this computer, and only fetches sites that are
+used in `slides/`. It does not support WebSockets, and sites that need a login
+or check their own address in JavaScript may not work. It relies on the browser
+resolving `*.localhost`, as Chromium and Firefox do.
 
 ## Settings
 
