@@ -12,6 +12,22 @@ To start directly in fullscreen:
 
     chromium --kiosk http://localhost:8000/
 
+## Start automatically on a Raspberry Pi
+
+Use Raspberry Pi OS **with desktop**. Copy this folder to the Pi, then run there,
+as the normal user:
+
+    ./raspberry/install.sh
+    sudo reboot
+
+This turns on automatic login and turns off screen blanking, and starts
+`raspberry/kiosk.sh` at login. That script runs the server and Chromium, and
+restarts them if they stop. Run `install.sh` again if you move the folder.
+
+- Stop the show, e.g. via SSH: `pkill -f kiosk.sh`
+- See the log: `journalctl -t presenter`
+- Don't start it any more: `rm ~/.config/autostart/presenter.desktop`
+
 ## Slides
 
 Put one markdown file per slide into `slides/`. They are shown in file name
